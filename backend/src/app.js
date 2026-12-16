@@ -66,7 +66,8 @@ const sdkPublicPaths = new Set([
 ]);
 
 app.use((req, res, next) => {
-  if (sdkPublicPaths.has(req.path)) return next();
+  const requestPath = req.path.replace(/\/+$/, "");
+  if (sdkPublicPaths.has(requestPath)) return next();
   return dashboardCors(req, res, next);
 });
 app.use(express.json({ limit: "1mb", strict: true, type: ["application/json", "application/*+json"] }));
