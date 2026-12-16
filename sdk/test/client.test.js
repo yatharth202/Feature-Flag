@@ -214,6 +214,7 @@ test("does not retry a permanent client error", async () => {
 test("tracks events with the configured project key and user ID", async () => {
   let request;
   const client = new FlagPilotClient({
+    apiBaseUrl: "http://localhost:8000",
     clientKey: "fp_dev_key",
     environment: "dev",
     user: { id: "user-123" },
