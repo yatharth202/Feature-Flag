@@ -7,7 +7,9 @@ const configuredApiUrl = (import.meta.env.VITE_FLAGPILOT_API_URL || '').trim();
 
 function isLocalApiUrl(value) {
   try {
-    return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(value).hostname.toLowerCase());
+    const url = new URL(value);
+    const localHost = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname.toLowerCase());
+    return localHost || url.pathname.startsWith('/flagpilot-api');
   } catch {
     return false;
   }
