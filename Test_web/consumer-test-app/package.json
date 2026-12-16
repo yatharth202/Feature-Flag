@@ -10,9 +10,9 @@
     "preview": "vite preview --host localhost --port 5181 --strictPort"
   },
   "dependencies": {
-    "@flagpilot/client": "file:../sdk/flagpilot-client-0.2.0.tgz",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@flagpilot-platform/client": "^0.2.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
