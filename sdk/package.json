@@ -1,6 +1,6 @@
 {
   "name": "@flagpilot-platform/client",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "JavaScript client for evaluating FlagPilot feature flags and recording events.",
   "type": "module",
   "main": "./src/index.js",
