@@ -1,33 +1,29 @@
 # FlagPilot JavaScript SDK
 
-The SDK lets an external JavaScript application evaluate feature flags and send exposure/conversion events to FlagPilot.
+The FlagPilot JavaScript SDK allows external JavaScript applications to evaluate feature flags, apply user targeting, and send exposure and conversion events to FlagPilot.
 
 It uses the built-in `fetch` API and has no runtime dependencies.
 
-## Install the local package
+## Installation
 
-The package is not published to npm yet. To test it from this repository:
-
-```bash
-cd sdk
-npm pack
-```
-
-Copy `flagpilot-client-0.2.0.tgz` into your consumer application's folder and install it:
+Install the SDK using npm:
 
 ```bash
-npm install ./flagpilot-client-0.2.0.tgz
+npm install @flagpilot-platform/client
 ```
 
-After the package is published, it can be installed with `npm install @flagpilot/client`.
+Requirements:
+- Node.js 18 or later.
+- A FlagPilot account.
+- A FlagPilot project with a Development or Production public client key.
 
 ## Initialize the SDK
 
 ```js
-import { FlagPilotClient } from "@flagpilot/client";
+import { FlagPilotClient } from "@flagpilot-platform/client";
 
 const flags = new FlagPilotClient({
-  apiBaseUrl: "https://your-flagpilot-api.com/api/v1",
+  apiBaseUrl: "https://feature-flag-backend-ml2d.onrender.com/api/v1",
   clientKey: "fp_dev_YOUR_DEVELOPMENT_KEY",
   environment: "dev",
   user: {
@@ -40,7 +36,9 @@ const flags = new FlagPilotClient({
 });
 ```
 
-Use a stable user ID for the same person between visits. Do not send email addresses, phone numbers or access tokens as user IDs.
+Replace the example client key with the public client key generated in your FlagPilot project.
+
+Use a stable user ID for the same person between visits. Do not send email addresses, phone numbers, or access tokens as user IDs.
 
 ## Evaluate a flag
 
@@ -83,11 +81,13 @@ Changing the user clears cached evaluations.
 
 ## Development and Production
 
-Each FlagPilot project has a different public key for Development and Production. Configure both keys if the same SDK instance needs to switch environments:
+Each FlagPilot project has a different public key for Development and Production.
+
+Configure both keys if the same SDK instance needs to switch environments:
 
 ```js
 const flags = new FlagPilotClient({
-  apiBaseUrl: "https://your-flagpilot-api.com/api/v1",
+  apiBaseUrl: "https://feature-flag-backend-ml2d.onrender.com/api/v1",
   clientKeys: {
     dev: "fp_dev_YOUR_DEVELOPMENT_KEY",
     prod: "fp_prod_YOUR_PRODUCTION_KEY",
@@ -99,7 +99,9 @@ const flags = new FlagPilotClient({
 flags.setEnvironment("prod");
 ```
 
-A client created with only one key cannot switch to the other environment. When a key is rotated in FlagPilot, create a new SDK client with the replacement key. The old key stops working immediately.
+A client created with only one key cannot switch to the other environment.
+
+When a key is rotated in FlagPilot, create a new SDK client with the replacement key. The old key stops working immediately.
 
 ## Track events
 
@@ -128,7 +130,9 @@ await flags.trackEvent({
 });
 ```
 
-A stable user ID is required for analytics. The backend deduplicates repeated exposures and identical event IDs. A conversion must follow an exposure. Successful evaluations that pass configured attribute rules use the `rule_match` variant; successful evaluations that pass percentage rollout without attribute rules use `rollout`.
+A stable user ID is required for analytics. The backend deduplicates repeated exposures and identical event IDs. A conversion must follow an exposure.
+
+Successful evaluations that pass configured attribute rules use the `rule_match` variant; successful evaluations that pass percentage rollout without attribute rules use `rollout`.
 
 ## Main SDK methods
 
@@ -146,17 +150,21 @@ Use `{ skipCache: true }` as the second argument to `evaluate` or the value help
 
 ## Defaults and errors
 
-- Evaluations are cached for 5 seconds, with a maximum of 500 entries. Cached JSON values are copied, so changing a returned object does not change the next cached result.
+- Evaluations are cached for 5 seconds, with a maximum of 500 entries.
+- Cached JSON values are copied, so changing a returned object does not change the next cached result.
 - Requests time out after 5 seconds by default, including while the response body is being read. Change this with `timeoutMs` if required; set it to `0` only when you intentionally want no timeout.
 - The SDK retries once after a network failure or temporary server response.
-- User attributes must be JSON data no larger than 16 KB, no deeper than 8 levels, and no larger than 500 total JSON nodes, including the root object. These limits match the evaluation API.
+- User attributes must be JSON data no larger than 16 KB, no deeper than 8 levels, and no larger than 500 total JSON nodes, including the root object.
 - Event metadata must be JSON data no larger than 4 KB and no deeper than 10 levels.
-- The evaluation API returns a normal HTTP 200 decision with `reason: "FLAG_NOT_FOUND"` when a flag does not exist. Typed value helpers use the caller's fallback.
+- The evaluation API returns a normal HTTP 200 decision with `reason: "FLAG_NOT_FOUND"` when a flag does not exist.
+- Typed value helpers use the caller's fallback when the flag is missing or the value is invalid.
 - An incorrect API route, network/API failure, or invalid successful JSON response returns `reason: "SDK_ERROR"` and uses the caller's fallback in the value helpers.
 - Pass `onError(error, context)` in the constructor to log SDK errors.
 
 ## Important notes
 
-Client keys are public identifiers. They allow evaluation and event tracking for one project/environment; they do not authorize dashboard management operations.
+Client keys are public identifiers. They allow evaluation and event tracking for one project and environment; they do not authorize dashboard management operations.
 
 User attributes come from the consumer application. Use them for feature targeting only, never as authorization for your application's private APIs.
+
+Never expose private management credentials, JWT secrets, database credentials, or other server-side secrets in browser applications.
