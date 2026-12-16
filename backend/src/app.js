@@ -59,7 +59,16 @@ const sdkCors = cors({
 
 app.use("/api/v1/feature-flags/evaluate", sdkCors);
 app.use("/api/v1/analytics/track", sdkCors);
-app.use(dashboardCors);
+// SDK endpoints are public browser APIs; keep them outside the dashboard origin allow-list.
+const sdkPublicPaths = new Set([
+  "/api/v1/feature-flags/evaluate",
+  "/api/v1/analytics/track",
+]);
+
+app.use((req, res, next) => {
+  if (sdkPublicPaths.has(req.path)) return next();
+  return dashboardCors(req, res, next);
+});
 app.use(express.json({ limit: "1mb", strict: true, type: ["application/json", "application/*+json"] }));
 
 app.get("/", (req, res) => res.status(200).json({ success: true, message: "Feature Flag API is running" }));
