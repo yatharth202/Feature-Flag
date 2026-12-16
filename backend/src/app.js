@@ -57,10 +57,20 @@ const sdkCors = cors({
   maxAge: 600,
 });
 
+const healthCors = cors({
+  origin: true,
+  credentials: false,
+  methods: ["GET", "OPTIONS"],
+  allowedHeaders: ["Accept"],
+  maxAge: 600,
+});
+
 app.use("/api/v1/feature-flags/evaluate", sdkCors);
 app.use("/api/v1/analytics/track", sdkCors);
+app.use("/health", healthCors);
 // SDK endpoints are public browser APIs; keep them outside the dashboard origin allow-list.
 const sdkPublicPaths = new Set([
+  "/health",
   "/api/v1/feature-flags/evaluate",
   "/api/v1/analytics/track",
 ]);
