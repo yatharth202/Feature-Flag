@@ -4,6 +4,8 @@ The FlagPilot JavaScript SDK allows external JavaScript applications to evaluate
 
 It uses the built-in `fetch` API and has no runtime dependencies.
 
+By default, the SDK connects to the hosted FlagPilot API. Set `apiBaseUrl` only when using a self-hosted FlagPilot deployment.
+
 ## Installation
 
 Install the SDK using npm:
@@ -23,7 +25,6 @@ Requirements:
 import { FlagPilotClient } from "@flagpilot-platform/client";
 
 const flags = new FlagPilotClient({
-  apiBaseUrl: "https://feature-flag-backend-ml2d.onrender.com/api/v1",
   clientKey: "fp_dev_YOUR_DEVELOPMENT_KEY",
   environment: "dev",
   user: {
@@ -87,7 +88,6 @@ Configure both keys if the same SDK instance needs to switch environments:
 
 ```js
 const flags = new FlagPilotClient({
-  apiBaseUrl: "https://feature-flag-backend-ml2d.onrender.com/api/v1",
   clientKeys: {
     dev: "fp_dev_YOUR_DEVELOPMENT_KEY",
     prod: "fp_prod_YOUR_PRODUCTION_KEY",
