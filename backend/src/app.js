@@ -38,15 +38,28 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV === "production") res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   next();
 });
-app.use(cors({
+// Dashboard/admin APIs use an explicit allow-list and cookie credentials.
+const dashboardCors = cors({
   origin(origin, callback) {
-    // Native clients and local tooling may not send an Origin header. Browser
-    // origins must match the explicit allow-list instead of using wildcard CORS.
     if (!origin || configuredOrigins.includes(origin)) return callback(null, true);
     return callback(new ApiError(403, "Origin is not allowed by CORS"));
   },
   credentials: true,
-}));
+});
+
+// Public SDK endpoints authenticate with project/environment client keys, not cookies.
+// CORS is not authentication; key validation and project-scoped limits remain in the routes.
+const sdkCors = cors({
+  origin: true,
+  credentials: false,
+  methods: ["POST", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "x-flagpilot-client-key"],
+  maxAge: 600,
+});
+
+app.use("/api/v1/feature-flags/evaluate", sdkCors);
+app.use("/api/v1/analytics/track", sdkCors);
+app.use(dashboardCors);
 app.use(express.json({ limit: "1mb", strict: true, type: ["application/json", "application/*+json"] }));
 
 app.get("/", (req, res) => res.status(200).json({ success: true, message: "Feature Flag API is running" }));
