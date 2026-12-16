@@ -55,6 +55,18 @@ test("SDK preflight accepts a customer origin without cookie credentials", async
   );
 });
 
+test("health check allows customer origins without cookie credentials", async () => {
+  const customerOrigin = "https://customer.example";
+  const response = await fetch(`${baseUrl}/health`, {
+    headers: { Origin: customerOrigin, Accept: "application/json" },
+  });
+
+  // The health handler may return 503 when tests have no MongoDB connection.
+  assert.ok([200, 503].includes(response.status));
+  assert.equal(response.headers.get("access-control-allow-origin"), customerOrigin);
+  assert.equal(response.headers.get("access-control-allow-credentials"), null);
+});
+
 test("dashboard APIs still reject origins outside FRONTEND_ORIGIN", async () => {
   const response = await fetch(`${baseUrl}/api/v1/projects`, {
     method: "OPTIONS",
