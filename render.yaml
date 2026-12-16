@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: flagpilot-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.4"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"
+      - key: REFRESH_COOKIE_SAME_SITE
+        value: none
+      - key: MONGODB_ALLOW_NON_TRANSACTIONAL_DEV
+        value: "false"
