@@ -1,5 +1,5 @@
 
-const DEFAULT_API_URL = "http://localhost:8000/api/v1";
+const DEFAULT_API_URL = "https://feature-flag-backend-ml2d.onrender.com/api/v1";
 const CACHE_TTL_MS = 5_000;
 const MAX_CACHE_ENTRIES = 500;
 const DEFAULT_TIMEOUT_MS = 5_000;
