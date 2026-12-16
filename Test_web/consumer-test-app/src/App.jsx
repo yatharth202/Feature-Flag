@@ -1,7 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlagPilotClient } from '@flagpilot/client';
+import { FlagPilotClient } from '@flagpilot-platform/client';
 
-const API_BASE_URL = import.meta.env.VITE_FLAGPILOT_API_URL || 'http://localhost:5180/flagpilot-api/api/v1';
+const HOSTED_API_URL = 'https://feature-flag-backend-ml2d.onrender.com/api/v1';
+const LOCAL_PROXY_API_URL = 'http://localhost:5180/flagpilot-api/api/v1';
+const configuredApiUrl = (import.meta.env.VITE_FLAGPILOT_API_URL || '').trim();
+
+function isLocalApiUrl(value) {
+  try {
+    return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(value).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+// Ignore a stale localhost Vercel variable; keep the Vite proxy for local development.
+const API_BASE_URL = configuredApiUrl && !(import.meta.env.PROD && isLocalApiUrl(configuredApiUrl))
+  ? configuredApiUrl
+  : import.meta.env.DEV
+    ? LOCAL_PROXY_API_URL
+    : HOSTED_API_URL;
 const DEV_KEY = (import.meta.env.VITE_FLAGPILOT_DEV_CLIENT_KEY || '').trim();
 const PROD_KEY = (import.meta.env.VITE_FLAGPILOT_PROD_CLIENT_KEY || '').trim();
 const CLIENT_KEYS = {
@@ -487,8 +504,8 @@ export default function App() {
           </div>
           {lastError && <pre className="error-box">{lastError}</pre>}
           <p className="small-note">
-            The Vite proxy is only for local testing. For a deployed consumer app, set
-            VITE_FLAGPILOT_API_URL to your deployed HTTPS API URL and allow that app's origin in backend CORS.
+            The Vite proxy is only for local testing. Deployed apps connect directly to the hosted FlagPilot API.
+            You do not need to register the consumer app's origin; requests are authorized with its project client key.
           </p>
         </section>
 
@@ -517,7 +534,7 @@ export default function App() {
 
         <footer className="footer">
           <strong>ACME STORE</strong>
-          <span>Standalone consumer test app · FlagPilot SDK 0.2.0</span>
+          <span>Standalone consumer test app · @flagpilot-platform/client</span>
         </footer>
       </main>
     </div>
