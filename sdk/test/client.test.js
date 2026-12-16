@@ -16,6 +16,15 @@ const successDecision = {
   reason: "ROLLOUT_MATCH",
 };
 
+test("defaults to the hosted FlagPilot API", () => {
+  const client = new FlagPilotClient({
+    clientKey: "fp_prod_test",
+    fetchImpl: async () => jsonResponse({ data: successDecision }),
+  });
+
+  assert.equal(client.apiBaseUrl, "https://feature-flag-backend-ml2d.onrender.com/api/v1");
+});
+
 test("initializes with a client key and evaluates a feature flag", async () => {
   let request;
   const client = new FlagPilotClient({
