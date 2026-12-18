@@ -28,6 +28,7 @@ function Sidebar() {
   const navigate = useNavigate();
 
   const [switching, setSwitching] = useState(false);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const showProjectError = (error, message) => {
@@ -36,8 +37,8 @@ function Sidebar() {
     );
   };
 
-  const handleProjectChange = async (event) => {
-    const projectId = event.target.value;
+  const handleProjectChange = async (projectId) => {
+    setProjectMenuOpen(false);
 
     if (!projectId || projectId === project?.id) return;
 
@@ -195,23 +196,88 @@ function Sidebar() {
             </div>
           </div>
 
-          <label htmlFor="active-project" className="sr-only">
-            Active project
-          </label>
-
-          <select
-            id="active-project"
-            value={project?.id || ""}
-            disabled={switching || !projects?.length}
-            onChange={handleProjectChange}
-            className="mt-3 w-full cursor-pointer rounded-lg border border-zinc-800 bg-[#0c0c0f] px-2.5 py-2 text-xs text-zinc-300 outline-none transition hover:border-zinc-700 focus:border-red-500/60 disabled:cursor-not-allowed disabled:opacity-50"
+          <div
+            className="relative mt-3"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setProjectMenuOpen(false);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setProjectMenuOpen(false);
+            }}
           >
-            {(projects || []).map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · {item.role}
-              </option>
-            ))}
-          </select>
+            <span id="active-project-label" className="sr-only">
+              Active project
+            </span>
+            <button
+              id="active-project"
+              type="button"
+              disabled={switching || !projects?.length}
+              aria-labelledby="active-project-label active-project-value"
+              aria-haspopup="menu"
+              aria-expanded={projectMenuOpen}
+              aria-controls="active-project-menu"
+              onClick={() => setProjectMenuOpen((open) => !open)}
+              className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-[#0c0c0f] px-2.5 py-2.5 text-left text-xs text-zinc-200 outline-none transition hover:border-red-500/35 hover:bg-[#111114] focus-visible:ring-2 focus-visible:ring-red-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span id="active-project-value" className="min-w-0 flex-1 truncate font-medium">
+                {project ? `${project.name} · ${project.role}` : "Select a project"}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`shrink-0 text-[10px] text-zinc-500 transition-transform ${projectMenuOpen ? "rotate-180" : ""}`}
+              >
+                ▼
+              </span>
+            </button>
+
+            {projectMenuOpen && (
+              <div
+                id="active-project-menu"
+                role="menu"
+                aria-labelledby="active-project-label"
+                className="absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto rounded-xl border border-zinc-700/90 bg-[#111114] p-1.5 shadow-2xl shadow-black/60 ring-1 ring-white/[0.04]"
+              >
+                {(projects || []).map((item) => {
+                  const isActive = item.id === project?.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isActive}
+                      disabled={switching}
+                      onClick={() => void handleProjectChange(item.id)}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition disabled:opacity-50 ${isActive
+                        ? "bg-red-500/[0.09] text-red-200"
+                        : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"}`}
+                    >
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold ${isActive
+                        ? "bg-red-500/15 text-red-300"
+                        : "bg-zinc-800 text-zinc-400"}`}>
+                        {(item.name || "P").slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium">
+                          {item.name}
+                        </span>
+                        <span className={`mt-0.5 block text-[10px] capitalize ${isActive ? "text-red-300/70" : "text-zinc-500"}`}>
+                          {item.role}
+                        </span>
+                      </span>
+                      {isActive && (
+                        <span aria-hidden="true" className="shrink-0 text-xs text-red-300">
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
