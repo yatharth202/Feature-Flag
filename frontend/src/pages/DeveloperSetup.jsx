@@ -334,58 +334,121 @@ function DeveloperSetup() {
     }
   };
 
-  const devKey = project?.clientKeys?.dev || "YOUR_DEVELOPMENT_CLIENT_KEY";
-  const setupSnippet = `import { FlagPilotClient } from "@flagpilot/client";
-
-// Replace this example user with the signed-in user from your application.
-const currentUser = {
-  id: "user_123",
-  plan: "free",
-  country: "IN",
-};
-
-const flags = new FlagPilotClient({
-  apiBaseUrl: "${API_ORIGIN}",
-  clientKey: "${devKey}", // public key for Development only
-  environment: "dev",
-  user: {
-    id: currentUser.id,
-    attributes: { plan: currentUser.plan, country: currentUser.country },
-  },
-  onError: (error, context) => {
-    console.error("FlagPilot SDK error", context, error);
-  },
-});
-
-const decision = await flags.evaluate("new_checkout");
-if (decision.reason !== "SDK_ERROR" && decision.reason !== "FLAG_NOT_FOUND") {
-  // Render the selected experience (new or default/control), then record exposure.
-  await flags.trackEvent({
-    flagKey: "new_checkout",
-    event: "exposure",
-    variant: decision.variant || "control",
-  });
-}`;
-  const trackingSnippet = `const decision = await flags.evaluate("new_checkout");
-
-if (decision.reason !== "SDK_ERROR" && decision.reason !== "FLAG_NOT_FOUND") {
-  // Render whichever experience is selected (rollout or default/control).
-  await flags.trackEvent({
-    flagKey: "new_checkout",
-    event: "exposure",
-    variant: decision.variant || "control",
-  });
-}
-
-// Call this after the real business action succeeds in either experience.
-// order.id must be stable so retrying the same purchase does not count twice.
-async function onOrderSucceeded(order) {
-  await flags.trackEvent({
-    flagKey: "new_checkout",
-    event: "conversion",
-    eventId: "purchase-" + order.id,
-  });
-}`;
+  const installSnippet = "npm install @flagpilot-platform/client@0.2.1";
+  const envSnippet = [
+    "# .env.local — keep this file out of Git",
+    "VITE_FLAGPILOT_ENVIRONMENT=dev",
+    "VITE_FLAGPILOT_DEV_CLIENT_KEY=fp_dev_PASTE_YOUR_PROJECT_KEY",
+    "VITE_FLAGPILOT_PROD_CLIENT_KEY=fp_prod_PASTE_YOUR_PROJECT_KEY",
+  ].join("\n");
+  const setupSnippet = [
+    'import { FlagPilotClient } from "@flagpilot-platform/client";',
+    "",
+    'const environment = import.meta.env.VITE_FLAGPILOT_ENVIRONMENT || "dev";',
+    "const devKey = import.meta.env.VITE_FLAGPILOT_DEV_CLIENT_KEY?.trim();",
+    "const prodKey = import.meta.env.VITE_FLAGPILOT_PROD_CLIENT_KEY?.trim();",
+    "",
+    "const clientKeys = {",
+    "  ...(devKey ? { dev: devKey } : {}),",
+    "  ...(prodKey ? { prod: prodKey } : {}),",
+    "};",
+    "",
+    'if (!["dev", "prod"].includes(environment)) {',
+    '  throw new Error("FlagPilot environment must be dev or prod");',
+    "}",
+    "",
+    "export const flagPilot = new FlagPilotClient({",
+    "  clientKeys,",
+    "  environment,",
+    "  user: {",
+    '    id: "customer-123", // Replace with your app’s stable signed-in user ID.',
+    "    attributes: {",
+    '      country: "IN",',
+    '      plan: { tier: "pro" },',
+    "    },",
+    "  },",
+    "  onError: (error, context) => {",
+    '    console.error("FlagPilot SDK error", context, error);',
+    "  },",
+    "});",
+    "",
+    "// If your app signs in a different user later, call flagPilot.setUser(...).",
+  ].join("\n");
+  const reactSnippet = [
+    'import { useEffect, useRef, useState } from "react";',
+    'import { flagPilot } from "./lib/flagpilot.js";',
+    "",
+    "export default function App() {",
+    "  const [showAIInsights, setShowAIInsights] = useState(false);",
+    "  const [flagLoading, setFlagLoading] = useState(true);",
+    "  const [decision, setDecision] = useState(null);",
+    "  const exposureSent = useRef(false);",
+    "",
+    "  useEffect(() => {",
+    "    let active = true;",
+    "",
+    "    async function loadFlag() {",
+    "      try {",
+    '        const result = await flagPilot.evaluate("ai_lead_insights", { skipCache: true });',
+    "        if (!active) return;",
+    "        setDecision(result);",
+    '        const failed = ["SDK_ERROR", "FLAG_NOT_FOUND"].includes(result.reason);',
+    "        setShowAIInsights(!failed && result.enabled === true);",
+    "      } catch (error) {",
+    '        console.error("Could not evaluate ai_lead_insights", error);',
+    "        if (active) setShowAIInsights(false);",
+    "      } finally {",
+    "        if (active) setFlagLoading(false);",
+    "      }",
+    "    }",
+    "",
+    "    void loadFlag();",
+    "    return () => { active = false; };",
+    "  }, []);",
+    "",
+    "  // Runs after React has rendered the enabled experience.",
+    "  useEffect(() => {",
+    "    if (!showAIInsights || !decision || exposureSent.current) return;",
+    "    exposureSent.current = true;",
+    "    flagPilot.trackEvent({",
+    '      flagKey: "ai_lead_insights",',
+    '      event: "exposure",',
+    '      variant: decision.variant || "control",',
+    "    }).catch((error) => {",
+    "      exposureSent.current = false;",
+    '      console.error("Exposure tracking failed", error);',
+    "    });",
+    "  }, [showAIInsights, decision]);",
+    "",
+    "  return (",
+    "    <main>",
+    "      {flagLoading && <p>Checking feature availability…</p>}",
+    "      {showAIInsights && <AILeadInsights />}",
+    "      {!flagLoading && !showAIInsights && <StandardCRM />}",
+    "    </main>",
+    "  );",
+    "}",
+  ].join("\n");
+  const userSnippet = [
+    "// Call this after your application authenticates a user.",
+    "flagPilot.setUser({",
+    "  id: authenticatedUser.id, // Stable internal ID; do not use email or phone.",
+    "  attributes: {",
+    "    country: authenticatedUser.country,",
+    "    plan: { tier: authenticatedUser.planTier },",
+    "  },",
+    "});",
+  ].join("\n");
+  const conversionSnippet = [
+    "// Call only after the real business action succeeds.",
+    "async function onLeadConverted(lead) {",
+    "  await flagPilot.trackEvent({",
+    '    flagKey: "ai_lead_insights",',
+    '    event: "conversion",',
+    '    eventId: "lead-conversion-" + lead.id,',
+    "  });",
+    "}",
+  ].join("\n");
 
   return (
     <div className="flex min-h-screen flex-col bg-[#09090b] text-slate-100 md:flex-row">
@@ -418,20 +481,20 @@ async function onOrderSucceeded(order) {
             </div>
 
             <div className="surface p-4">
-              <p className="text-xs text-slate-500">API base URL</p>
+              <p className="text-xs text-slate-500">Hosted API base URL</p>
               <p className="mt-2 break-all font-mono text-sm text-white">
                 {API_ORIGIN}/api/v1
               </p>
               <p className="mt-2 text-xs leading-5 text-slate-500">
-                For a hosted deployment, use your deployed API origin.
+                The npm SDK uses the hosted FlagPilot API by default. Override apiBaseUrl only for a self-hosted deployment.
               </p>
             </div>
 
             <div className="surface p-4">
               <p className="text-xs text-slate-500">SDK package</p>
-              <p className="mt-2 font-mono text-sm text-white">@flagpilot/client</p>
-              <p className="mt-2 text-xs leading-5 text-amber-200">
-                Local package; not published to npm yet.
+              <p className="mt-2 break-all font-mono text-sm text-white">@flagpilot-platform/client</p>
+              <p className="mt-2 text-xs leading-5 text-emerald-300">
+                Published on npm · version 0.2.1
               </p>
             </div>
           </section>
@@ -707,61 +770,112 @@ async function onOrderSucceeded(order) {
             </p>
           </section>
 
-          <section className="mt-8 grid gap-6 xl:grid-cols-2">
-            <div className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold text-white">1. Pack and install</h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  From the repository root, generate a package tarball. Copy it to a separate consumer application's folder and install it there.
-                </p>
-              </div>
-              <CodePanel title="From this repository root" code="cd sdk && npm test && npm pack" />
-              <CodePanel
-                title="In your own application (after copying the tarball)"
-                code="npm install ./flagpilot-client-0.2.0.tgz"
-              />
-              <p className="text-xs leading-5 text-slate-500">
-                The package isn't on npm yet. The local tarball is the correct way to test it.
+          <section className="surface mt-8 p-5 sm:p-6">
+            <div>
+              <p className="eyebrow">Customer integration · Step 1</p>
+              <h2 className="mt-2 text-base font-semibold text-white">Install the published JavaScript SDK</h2>
+              <p className="mt-1 max-w-3xl text-sm leading-5 text-slate-400">
+                Run this command from the root of the customer application. This is the public npm package; no repository tarball needs to be copied.
               </p>
             </div>
+            <div className="mt-4 grid gap-4 xl:grid-cols-2">
+              <CodePanel title="Install FlagPilot SDK 0.2.1" code={installSnippet} />
+              <CodePanel title=".env.local · Vite + React" code={envSnippet} />
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              Copy the Development and Production keys above into the matching variables. These client keys are public identifiers scoped to this project and environment. Do not put JWT secrets, database credentials, or management tokens in a browser app.
+            </p>
+          </section>
 
-            <div className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold text-white">2. Initialize and evaluate</h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  The example uses your Development key. Use your Production key and <code>environment: "prod"</code> for a production app.
+          <section className="surface mt-6 p-5 sm:p-6">
+            <div>
+              <p className="eyebrow">Customer integration · Step 2</p>
+              <h2 className="mt-2 text-base font-semibold text-white">Initialize once in a JavaScript module</h2>
+              <p className="mt-1 max-w-3xl text-sm leading-5 text-slate-400">
+                Create src/lib/flagpilot.js. The SDK defaults to this hosted FlagPilot API, so a normal customer integration does not need to configure apiBaseUrl.
+              </p>
+            </div>
+            <div className="mt-4">
+              <CodePanel title="src/lib/flagpilot.js" code={setupSnippet} />
+            </div>
+            <div className="mt-4 grid gap-4 xl:grid-cols-2">
+              <div className="rounded-lg border border-white/[0.07] bg-black/20 p-4">
+                <h3 className="text-sm font-semibold text-slate-200">Use the real signed-in user</h3>
+                <p className="mt-1 text-xs leading-5 text-slate-400">
+                  Replace the sample ID and attributes with values from the customer application. Keep the ID stable and avoid personal data such as email addresses or phone numbers.
+                </p>
+                <div className="mt-3">
+                  <CodePanel title="After customer sign-in" code={userSnippet} />
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.07] bg-black/20 p-4">
+                <h3 className="text-sm font-semibold text-slate-200">Match targeting attributes</h3>
+                <p className="mt-1 text-xs leading-5 text-slate-400">
+                  If a flag rule is country = IN and plan.tier = pro, send country: "IN" and plan: { tier: "pro" }. Attribute names and nesting must match the rule.
+                </p>
+                <p className="mt-3 text-xs leading-5 text-slate-500">
+                  The SDK sends the project client key in the x-flagpilot-client-key header. The backend resolves the project and environment from that key.
                 </p>
               </div>
-              <CodePanel title="JavaScript" code={setupSnippet} />
             </div>
           </section>
 
-          <section className="mt-8 grid gap-6 xl:grid-cols-2">
-            <div className="space-y-3">
-              <div>
-                <h2 className="text-base font-semibold text-white">3. Track real events</h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Evaluating alone does not create analytics. Track exposure when the feature is actually shown and conversion after the business action succeeds.
-                </p>
-              </div>
-              <CodePanel title="Event tracking" code={trackingSnippet} />
+          <section className="surface mt-6 p-5 sm:p-6">
+            <div>
+              <p className="eyebrow">Customer integration · Step 3</p>
+              <h2 className="mt-2 text-base font-semibold text-white">Evaluate and render the feature in App.jsx</h2>
+              <p className="mt-1 max-w-3xl text-sm leading-5 text-slate-400">
+                Evaluate after the component mounts. Render the new experience only when FlagPilot returns a successful enabled decision. Fall back to the existing experience for SDK errors or missing flags.
+              </p>
             </div>
-
-            <div className="surface p-5 sm:p-6">
-              <p className="eyebrow">Before client use</p>
-              <h2 className="mt-2 text-base font-semibold text-white">
-                Before using this with a client
-              </h2>
-              <div className="mt-4 space-y-3 text-sm text-slate-300">
-                <p>✓ Project-scoped keys for SDK evaluation and event ingestion</p>
-                <p>✓ JWT-protected management APIs scoped to the selected project</p>
-                <p>✓ Development and Production keys can be rotated independently</p>
-                <p>✓ Email invitations with expiring, single-use acceptance links</p>
-                <p>◷ Hosting, backups, monitoring, and security review still need deployment-level validation</p>
-              </div>
+            <div className="mt-4">
+              <CodePanel title="src/App.jsx · React integration" code={reactSnippet} />
+            </div>
+            <div className="mt-3 rounded-lg border border-indigo-300/15 bg-indigo-300/[0.04] p-4">
+              <p className="text-xs font-semibold text-indigo-100">What happens at runtime?</p>
+              <p className="mt-1 text-xs leading-5 text-slate-400">
+                App.jsx calls evaluate("ai_lead_insights"). The SDK sends the key, environment, stable user ID, and attributes to the FlagPilot API. The backend validates the key, scopes the query to the correct project, evaluates the flag, and returns the decision. React then renders or hides the feature without a customer-app redeployment.
+              </p>
             </div>
           </section>
 
+          <section className="surface mt-6 p-5 sm:p-6">
+            <div>
+              <p className="eyebrow">Customer integration · Step 4</p>
+              <h2 className="mt-2 text-base font-semibold text-white">Track real business events</h2>
+              <p className="mt-1 max-w-3xl text-sm leading-5 text-slate-400">
+                A successful evaluation is automatically recorded as an evaluation event when a stable user ID is set. Track exposure after the experience is rendered, and conversion only after the real business action succeeds.
+              </p>
+            </div>
+            <div className="mt-4">
+              <CodePanel title="Record a conversion after the action succeeds" code={conversionSnippet} />
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              Use a stable, unique eventId for each business action. If the same request is retried, reuse the same eventId so the backend can deduplicate it. A conversion must have a preceding exposure for the same project, flag, environment, and user.
+            </p>
+          </section>
+
+          <section className="surface mt-6 p-5 sm:p-6">
+            <p className="eyebrow">Development and Production</p>
+            <h2 className="mt-2 text-base font-semibold text-white">Test safely, then release</h2>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg border border-sky-300/15 bg-sky-300/[0.04] p-4">
+                <p className="text-sm font-semibold text-sky-100">Development</p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">
+                  Use the Development key and VITE_FLAGPILOT_ENVIRONMENT=dev while integrating and testing the flag.
+                </p>
+              </div>
+              <div className="rounded-lg border border-amber-300/15 bg-amber-300/[0.04] p-4">
+                <p className="text-sm font-semibold text-amber-100">Production</p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">
+                  Create or copy the flag into Production, configure the Production key, and set VITE_FLAGPILOT_ENVIRONMENT=prod for the production build. Follow the staged rollout and approval workflow shown in the dashboard.
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 text-xs leading-5 text-slate-500">
+              Rotating a client key revokes the old key immediately. Update every application using that environment key. Keys are project-scoped and cannot access dashboard management APIs.
+            </p>
+          </section>
           <footer className="mt-8 border-t border-white/[0.06] pt-4 text-[11px] text-slate-600">
             FlagPilot · Project-scoped evaluation · Never ship server secrets to browser code.
           </footer>
