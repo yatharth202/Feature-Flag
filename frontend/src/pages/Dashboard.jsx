@@ -3,19 +3,16 @@ import toast from "react-hot-toast";
 import Sidebar from "../components/Sidebar.jsx";
 import FeatureFlagCard from "../components/FeatureFlagCard.jsx";
 import { CreateFlagModal } from "../components/FeatureFlagModals.jsx";
-import { useFeatureFlag } from "../hooks/useFeatureFlag.js";
 import API, { getErrorMessage } from "../api/axios.js";
 import { AuthContext } from "../context/AuthContext.jsx";
 
 function Dashboard() {
-  const { user, project, projectLoading } = useContext(AuthContext);
+  const { project, projectLoading } = useContext(AuthContext);
   const [flags, setFlags] = useState([]);
   const [env, setEnv] = useState("dev");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [refreshFlag, setRefreshFlag] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
-  const [selectedEvaluationKey, setSelectedEvaluationKey] = useState("");
   const flagsRequestId = useRef(0);
 
   const canManage = project?.role === "owner" || project?.role === "admin";
@@ -32,7 +29,6 @@ function Dashboard() {
   
     if (!project?.id || projectLoading) {
       setFlags([]);
-      setSelectedEvaluationKey("");
       setLoading(false);
       return;
     }
@@ -44,10 +40,6 @@ function Dashboard() {
 
       const data = Array.isArray(response.data?.data) ? response.data.data : [];
       setFlags(data);
-      setSelectedEvaluationKey((current) => {
-        if (data.some((flag) => flag.key === current)) return current;
-        return data[0]?.key || "";
-      });
     } catch (error) {
       if (requestId === flagsRequestId.current) {
         toast.error(getErrorMessage(error, "Failed to load feature flags"));
@@ -62,24 +54,11 @@ function Dashboard() {
 
   useEffect(() => {
     setFlags([]);
-    setSelectedEvaluationKey("");
   }, [project?.id, env]);
 
   useEffect(() => {
     fetchFlags();
   }, [fetchFlags]);
-
-  const evaluationUser = {
-    id: user?.id ? String(user.id) : null,
-    role: String(project?.role || "user"),
-  };
-
-  const evaluationRefresh = `${refreshFlag}:${projectLoading}:${project?.clientKeys?.[env] || ""}`;
-  const {
-    flag: evaluation,
-    loading: evaluationLoading,
-  } = useFeatureFlag(selectedEvaluationKey, evaluationUser, env, evaluationRefresh);
-
   const counts = {
     total: flags.length,
     enabled: flags.filter((flag) => flag.enabled).length,
@@ -124,7 +103,6 @@ function Dashboard() {
       }
 
       patchFlagFromServer(response.data.data);
-      setRefreshFlag((value) => value + 1);
       toast.success("Feature flag updated");
       return true;
     } catch (error) {
@@ -137,12 +115,6 @@ function Dashboard() {
     try {
       await API.delete(`/feature-flags/${flag._id}`);
       setFlags((previous) => previous.filter((item) => item._id !== flag._id));
-
-      if (selectedEvaluationKey === flag.key) {
-        setSelectedEvaluationKey("");
-      }
-
-      setRefreshFlag((value) => value + 1);
       toast.success("Feature flag deleted");
     } catch (error) {
       toast.error(getErrorMessage(error, "Couldn't delete feature flag"));
@@ -162,7 +134,6 @@ function Dashboard() {
       }
 
       patchFlagFromServer(response.data.data);
-      setRefreshFlag((value) => value + 1);
       toast.success(`Flag ${!flag.enabled ? "enabled" : "disabled"}`);
     } catch (error) {
       toast.error(getErrorMessage(error, "Couldn't update flag"));
@@ -181,7 +152,6 @@ function Dashboard() {
       }
 
       patchFlagFromServer(response.data.data);
-      setRefreshFlag((value) => value + 1);
       toast.success("Rollout updated");
       return true;
     } catch (error) {
@@ -206,7 +176,6 @@ function Dashboard() {
       }
 
       patchFlagFromServer(response.data.data);
-      setRefreshFlag((value) => value + 1);
       toast.success("Targeting rules saved");
       return true;
     } catch (error) {
@@ -240,7 +209,6 @@ function Dashboard() {
     try {
       const response = await API.post(`/feature-flags/${flag._id}/rollback`, { versionId });
       patchFlagFromServer(response.data.data);
-      setRefreshFlag((value) => value + 1);
       toast.success("Feature flag restored to the selected version");
     } catch (error) {
       toast.error(getErrorMessage(error, "Couldn't restore flag version"));
@@ -406,141 +374,6 @@ function Dashboard() {
                 )}
               </div>
             )}
-          </section>
-
-          <section className="mt-8 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
-            <div className="surface p-5 sm:p-6">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div>
-                  <p className="eyebrow">Evaluation</p>
-                  <h2 className="mt-1 text-base font-semibold text-white">Live evaluation</h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Check the decision for your signed-in project user. Use a separate consumer app to test customer IDs and attributes.
-                  </p>
-                </div>
-
-                <select
-                  aria-label="Flag to evaluate"
-                  className="input-control !w-auto min-w-40 font-mono text-xs"
-                  value={selectedEvaluationKey}
-                  onChange={(event) => setSelectedEvaluationKey(event.target.value)}
-                >
-                  <option value="">Select a flag</option>
-                  {flags.map((flag) => (
-                    <option key={flag._id} value={flag.key}>{flag.key}</option>
-                  ))}
-                </select>
-              </div>
-
-              <p className="mt-4 rounded-lg border border-sky-400/15 bg-sky-400/[0.04] px-3 py-2 text-xs leading-5 text-sky-100/80">
-                This evaluates the signed-in project user. To test customer IDs and attributes, use the FlagPilot SDK in your application or the separate consumer test app.
-              </p>
-
-              {evaluationLoading ? (
-                <div className="mt-6 h-24 animate-pulse rounded-xl bg-white/[0.03]" />
-              ) : evaluation ? (
-                <div className="mt-5 rounded-xl border border-white/[0.07] bg-[#0e0e10] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-sm text-slate-300">{selectedEvaluationKey}</p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Reason: <span className="font-mono text-slate-300">{evaluation.reason || "Not provided"}</span>
-                      </p>
-                    </div>
-                    <span className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${evaluation.enabled
-                      ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200"
-                      : "border-slate-600/30 bg-slate-600/10 text-slate-300"}`}>
-                      {evaluation.enabled ? "✓ Enabled for this user" : "○ Off for this user"}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <p className="eyebrow">Variant</p>
-                      <p className="mt-1 font-mono text-sm text-indigo-200">
-                        {({
-                          control: "Default experience",
-                          rollout: "Gradual rollout",
-                          A: "Gradual rollout",
-                          targeted_user: "Targeted user",
-                          targeted_role: "Role match",
-                          rule_match: "Attribute rule",
-                        })[evaluation.variant] || evaluation.variant || "Default experience"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="eyebrow">Returned value</p>
-                      <pre className="mt-1 overflow-auto text-xs text-slate-300">
-                        {JSON.stringify(evaluation.value ?? false, null, 2)}
-                      </pre>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-secondary mt-4 !py-2 text-xs"
-                    onClick={() => setRefreshFlag((value) => value + 1)}
-                  >
-                    ↻ Re-evaluate
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-5 rounded-xl border border-dashed border-white/10 p-5 text-sm text-slate-500">
-                  Select a flag in this environment to inspect its live result.
-                </p>
-              )}
-            </div>
-
-            <div className="surface p-5 sm:p-6">
-              <p className="eyebrow">Access</p>
-              <h2 className="mt-1 text-base font-semibold text-white">Your permissions</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-400">
-                Your role determines which project settings you can change.
-              </p>
-
-              <div className="mt-5 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#0e0e10] p-3.5">
-                <div>
-                  <p className="text-sm font-medium capitalize text-slate-200">
-                    {project?.role || "member"}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">Current project role</p>
-                </div>
-                <span className={`rounded-md px-2 py-1 text-[11px] font-semibold uppercase ${canManage
-                  ? "bg-indigo-400/10 text-indigo-200"
-                  : canConfigure ? "bg-sky-400/10 text-sky-200" : "bg-slate-700/40 text-slate-300"}`}>
-                  {project?.role === "owner"
-                    ? "Owner"
-                    : project?.role === "admin" ? "Admin" : canConfigure ? "Developer" : "Read only"}
-                </span>
-              </div>
-
-              <div className="mt-4 space-y-3 text-xs">
-                <div className="flex items-start gap-2">
-                  <span className="mt-0.5 text-emerald-300">✓</span>
-                  <p className="text-slate-400">Read flags and evaluate configured values.</p>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className={canConfigure ? "mt-0.5 text-emerald-300" : "mt-0.5 text-slate-600"}>
-                    {canConfigure ? "✓" : "–"}
-                  </span>
-                  <p className="text-slate-400">
-                    Edit rollout and targeting settings where your role permits; Developer Production changes require approval.
-                  </p>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className={canManage ? "mt-0.5 text-emerald-300" : "mt-0.5 text-slate-600"}>
-                    {(canManage || isDeveloper) ? "✓" : "–"}
-                  </span>
-                  <p className="text-slate-400">
-                    {isDeveloper
-                      ? "Create and change Development flags; Production changes are submitted for Owner/Admin approval."
-                      : canManage
-                        ? "Create flags and manage both environments, subject to staged Production rollout."
-                        : "Create and change permissions are not available to Viewers."}
-                  </p>
-                </div>
-              </div>
-            </div>
           </section>
 
           <footer className="mt-8 border-t border-white/[0.06] pt-4 text-[11px] text-slate-600">
