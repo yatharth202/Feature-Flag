@@ -10,6 +10,7 @@ function Dashboard() {
   const { project, projectLoading } = useContext(AuthContext);
   const [flags, setFlags] = useState([]);
   const [env, setEnv] = useState("dev");
+  const [environmentMenuOpen, setEnvironmentMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -239,16 +240,76 @@ function Dashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor="environment-select">Environment</label>
-              <select
-                id="environment-select"
-                className="input-control !w-auto min-w-36"
-                value={env}
-                onChange={(event) => setEnv(event.target.value)}
+              <div
+                className="relative"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setEnvironmentMenuOpen(false);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setEnvironmentMenuOpen(false);
+                }}
               >
-                <option value="dev">Development</option>
-                <option value="prod">Production</option>
-              </select>
+                <span className="sr-only" id="environment-label">Environment</span>
+                <button
+                  id="environment-select"
+                  type="button"
+                  aria-labelledby="environment-label environment-value"
+                  aria-haspopup="menu"
+                  aria-expanded={environmentMenuOpen}
+                  aria-controls="environment-menu"
+                  onClick={() => setEnvironmentMenuOpen((open) => !open)}
+                  className="inline-flex h-10 min-w-[164px] items-center justify-between gap-4 rounded-lg border border-white/[0.09] bg-[#121216] px-3.5 text-sm font-medium text-slate-200 shadow-sm transition hover:border-red-400/30 hover:bg-[#17171b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/60"
+                >
+                  <span id="environment-value" className="flex items-center gap-2.5">
+                    <span className={`h-1.5 w-1.5 rounded-full ${env === "dev" ? "bg-sky-400" : "bg-amber-400"}`} />
+                    {env === "dev" ? "Development" : "Production"}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`text-xs text-slate-500 transition-transform ${environmentMenuOpen ? "rotate-180" : ""}`}
+                  >
+                    ▼
+                  </span>
+                </button>
+
+                {environmentMenuOpen && (
+                  <div
+                    id="environment-menu"
+                    role="menu"
+                    aria-labelledby="environment-label"
+                    className="absolute right-0 top-full z-40 mt-2 w-full overflow-hidden rounded-xl border border-white/10 bg-[#111114] p-1.5 shadow-2xl shadow-black/50 ring-1 ring-white/5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={env === "dev"}
+                      onClick={() => {
+                        setEnv("dev");
+                        setEnvironmentMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${env === "dev" ? "bg-sky-400/10 text-sky-200" : "text-slate-300 hover:bg-white/[0.06] hover:text-white"}`}
+                    >
+                      Development
+                      {env === "dev" && <span aria-hidden="true" className="text-xs">✓</span>}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={env === "prod"}
+                      onClick={() => {
+                        setEnv("prod");
+                        setEnvironmentMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ${env === "prod" ? "bg-amber-400/10 text-amber-200" : "text-slate-300 hover:bg-white/[0.06] hover:text-white"}`}
+                    >
+                      Production
+                      {env === "prod" && <span aria-hidden="true" className="text-xs">✓</span>}
+                    </button>
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setShowCreate(true)}
