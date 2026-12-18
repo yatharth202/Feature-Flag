@@ -811,7 +811,7 @@ function DeveloperSetup() {
               <div className="rounded-lg border border-white/[0.07] bg-black/20 p-4">
                 <h3 className="text-sm font-semibold text-slate-200">Match targeting attributes</h3>
                 <p className="mt-1 text-xs leading-5 text-slate-400">
-                  If a flag rule is country = IN and plan.tier = pro, send country: "IN" and plan: { tier: "pro" }. Attribute names and nesting must match the rule.
+                  If a flag rule is <code>country = IN</code> and <code>plan.tier = pro</code>, send <code>country: "IN"</code> and <code>{"plan: { tier: \"pro\" }"}</code>. Attribute names and nesting must match the rule.
                 </p>
                 <p className="mt-3 text-xs leading-5 text-slate-500">
                   The SDK sends the project client key in the x-flagpilot-client-key header. The backend resolves the project and environment from that key.
