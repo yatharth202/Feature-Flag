@@ -6,11 +6,11 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import * as z from "zod/v4";
 
 const API_URL = process.env.FLAGPILOT_API_URL;
-const ACCESS_TOKEN = process.env.FLAGPILOT_ACCESS_TOKEN;
+const MCP_SERVICE_KEY = process.env.FLAGPILOT_MCP_SERVICE_KEY;
 const PROJECT_ID = process.env.FLAGPILOT_PROJECT_ID;
 
 console.log("MCP API URL:", API_URL);
-console.log("Backend token loaded:", Boolean(ACCESS_TOKEN));
+console.log("MCP service key loaded:", Boolean(MCP_SERVICE_KEY));
 console.log("Project ID loaded:", Boolean(PROJECT_ID));
 
 function createFlagPilotServer() {
@@ -32,7 +32,7 @@ server.registerTool(
     try {
       checkConfiguration();
 
-      const url = new URL("/api/v1/feature-flags", API_URL);
+      const url = new URL("/api/v1/feature-flags/mcp", API_URL);
 
       if (environment) {
         url.searchParams.set("environment", environment);
@@ -41,7 +41,7 @@ server.registerTool(
       const response = await fetch(url, {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${ACCESS_TOKEN}`,
+          "x-flagpilot-mcp-key": MCP_SERVICE_KEY,
           "x-flagpilot-project-id": PROJECT_ID,
         },
       });
@@ -160,7 +160,7 @@ server.registerTool(
     try {
       checkConfiguration();
 
-      const url = new URL("/api/v1/analytics/anomalies", API_URL);
+      const url = new URL("/api/v1/analytics/mcp/anomalies", API_URL);
       url.searchParams.set("key", key.trim().toLowerCase());
       url.searchParams.set("environment", environment);
 
@@ -209,7 +209,7 @@ server.registerTool(
     try {
       checkConfiguration();
 
-      const url = new URL("/api/v1/analytics/investigation", API_URL);
+      const url = new URL("/api/v1/analytics/mcp/investigation", API_URL);
       url.searchParams.set("key", key.trim().toLowerCase());
       url.searchParams.set("environment", environment);
 
@@ -268,7 +268,7 @@ server.registerTool(
 
 // Shared configuration validation
 function checkConfiguration() {
-  if (!API_URL || !ACCESS_TOKEN || !PROJECT_ID) {
+  if (!API_URL || !MCP_SERVICE_KEY || !PROJECT_ID) {
     throw new Error("Missing FlagPilot environment configuration.");
   }
 }

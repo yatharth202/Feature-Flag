@@ -6,7 +6,7 @@ import {
 } from "../controllers/featureFlag.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
 import { requireRole } from "../middlewares/rbac.middleware.js";
-import { requireProject, requireClientKey } from "../middlewares/project.middleware.js";
+import { requireProject, requireClientKey, requireMcpService } from "../middlewares/project.middleware.js";
 import { createRateLimit } from "../utils/rateLimit.js";
 
 const router = Router();
@@ -25,6 +25,8 @@ router.post(
   evaluatePublic,
 );
 
+
+router.get("/mcp", requireMcpService, getAllFeatureFlags);
 
 router.use(protect, requireProject);
 router.post("/", requireRole(["owner", "admin", "developer"]), createFeatureFlag);

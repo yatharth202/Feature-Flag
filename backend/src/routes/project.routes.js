@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { createMcpServiceKey, revokeMcpServiceKey } from "../controllers/mcpServiceKey.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
 import { requireProject } from "../middlewares/project.middleware.js";
 import { requireRole } from "../middlewares/rbac.middleware.js";
@@ -37,6 +38,8 @@ router.get("/current", getCurrentProject);
 router.patch("/current", requireRole(["owner"]), updateCurrentProject);
 router.delete("/current", requireRole(["owner"]), archiveCurrentProject);
 router.post("/current/rotate-client-key", requireRole(["owner"]), rotateClientKey);
+router.post("/current/mcp-service-key", requireRole(["owner"]), createMcpServiceKey);
+router.delete("/current/mcp-service-key", requireRole(["owner"]), revokeMcpServiceKey);
 
 router.get("/current/members", listProjectMembers);
 router.delete(

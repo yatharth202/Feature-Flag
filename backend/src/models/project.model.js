@@ -37,6 +37,12 @@ const projectSchema = new mongoose.Schema(
       default: () => makeClientKey("prod")
     },
 
+    mcpServiceKeyHash: {
+      type: String,
+      default: null,
+      select: false
+    },
+
     members: [
       {
         userId: {
