@@ -1,28 +1,24 @@
-
 import "dotenv/config";
-
-import { McpServer } from "@modelcontextprotocol/server";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { toNodeHandler } from "@modelcontextprotocol/node";
 import * as z from "zod/v4";
 
-// Backend configuration
 const API_URL = process.env.FLAGPILOT_API_URL;
 const ACCESS_TOKEN = process.env.FLAGPILOT_ACCESS_TOKEN;
 const PROJECT_ID = process.env.FLAGPILOT_PROJECT_ID;
 
-// Create MCP server
-const server = new McpServer({
-  name: "flagpilot",
-  version: "0.1.0",
-});
+console.log("MCP API URL:", API_URL);
+console.log("Backend token loaded:", Boolean(ACCESS_TOKEN));
+console.log("Project ID loaded:", Boolean(PROJECT_ID));
 
-// Shared configuration validation
-function checkConfiguration() {
-  if (!API_URL || !ACCESS_TOKEN || !PROJECT_ID) {
-    throw new Error("Missing FlagPilot environment configuration.");
-  }
-}
+function createFlagPilotServer() {
 
+  const server = new McpServer({
+    name: "flagpilot",
+    version: "1.0.0",
+  });
 
 server.registerTool(
   "list_feature_flags",
@@ -267,7 +263,85 @@ server.registerTool(
   }
 );
 
-// Start MCP server
-void serveStdio(() => server);
+  return server;
+}
 
-console.error("FlagPilot MCP server started!");
+// Shared configuration validation
+function checkConfiguration() {
+  if (!API_URL || !ACCESS_TOKEN || !PROJECT_ID) {
+    throw new Error("Missing FlagPilot environment configuration.");
+  }
+}
+
+
+
+
+// Create the remote MCP handler
+const handler = createMcpHandler(() => createFlagPilotServer());
+
+// Convert the MCP handler into a Node.js HTTP handler
+const handleMcp = toNodeHandler(handler);
+
+const PORT = process.env.PORT || 3001;
+const MCP_ACCESS_TOKEN = process.env.MCP_ACCESS_TOKEN;
+
+if (!MCP_ACCESS_TOKEN) {
+  throw new Error("MCP_ACCESS_TOKEN is required");
+}
+
+const expectedToken = Buffer.from(MCP_ACCESS_TOKEN);
+
+const httpServer = createServer((req, res) => {
+
+  // Health check
+  if (req.method === "GET" && req.url === "/health") {
+    res.writeHead(200, {
+      "Content-Type": "application/json"
+    });
+
+    res.end(JSON.stringify({
+      status: "ok",
+      service: "FlagPilot MCP Server"
+    }));
+
+    return;
+  }
+
+  // Only expose the MCP endpoint
+  if (req.url?.split("?")[0] !== "/mcp") {
+    res.writeHead(404);
+    res.end("Not Found");
+    return;
+  }
+
+  // Authenticate external MCP clients
+  const authorization = req.headers.authorization || "";
+  const suppliedToken = Buffer.from(
+    authorization.replace(/^Bearer\s+/i, "")
+  );
+
+  const validToken =
+    /^Bearer\s+\S+$/i.test(authorization) &&
+    suppliedToken.length === expectedToken.length &&
+    timingSafeEqual(suppliedToken, expectedToken);
+
+  if (!validToken) {
+    res.writeHead(401, {
+      "Content-Type": "application/json",
+      "WWW-Authenticate": "Bearer"
+    });
+
+    res.end(JSON.stringify({
+      error: "Unauthorized"
+    }));
+
+    return;
+  }
+
+  // Forward the request to the MCP handler
+  handleMcp(req, res);
+});
+
+httpServer.listen(PORT, "0.0.0.0", () => {
+  console.log(`FlagPilot MCP running on port ${PORT}`);
+});
