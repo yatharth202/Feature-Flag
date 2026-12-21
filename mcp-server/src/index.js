@@ -294,7 +294,7 @@ const expectedToken = Buffer.from(MCP_ACCESS_TOKEN);
 const httpServer = createServer((req, res) => {
 
   // Health check
-  if (req.method === "GET" && req.url === "/health") {
+if (req.method === "GET" && req.url?.split("?")[0] === "/health") {
     res.writeHead(200, {
       "Content-Type": "application/json"
     });
