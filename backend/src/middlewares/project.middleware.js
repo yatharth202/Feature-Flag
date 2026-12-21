@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Project } from "../models/project.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -74,5 +75,35 @@ export const requireClientKey = asyncHandler(async (req, _res, next) => {
 
   req.project = project;
   req.sdkEnvironment = environment;
+  next();
+});
+
+
+export const requireMcpService = asyncHandler(async (req, _res, next) => {
+  const projectId = String(req.get("x-flagpilot-project-id") || "").trim();
+  const serviceKey = String(req.get("x-flagpilot-mcp-key") || "").trim();
+
+  if (!mongoose.isValidObjectId(projectId) || !serviceKey) {
+    throw new ApiError(401, "Invalid MCP service credentials");
+  }
+
+  const project = await Project.findOne({
+    _id: projectId,
+    archivedAt: null,
+  }).select("+mcpServiceKeyHash");
+
+  if (!project?.mcpServiceKeyHash) {
+    throw new ApiError(401, "MCP service key is not configured for this project");
+  }
+
+  const suppliedHash = createHash("sha256").update(serviceKey).digest();
+  const storedHash = Buffer.from(project.mcpServiceKeyHash, "hex");
+  if (storedHash.length !== suppliedHash.length || !timingSafeEqual(storedHash, suppliedHash)) {
+    throw new ApiError(401, "Invalid MCP service credentials");
+  }
+
+  req.project = project;
+  req.projectRole = "viewer";
+  req.authType = "mcp_service";
   next();
 });
