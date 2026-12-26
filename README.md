@@ -25,12 +25,12 @@ FlagPilot also includes an AI agent powered by **Gemini Function Calling** and *
 
 | Resource | Link |
 |---|---|
-| Web application | [FlagPilot Dashboard](https://flagpilot.vercel.app) |
-| Backend API | [FlagPilot API](https://flagpilot-api.onrender.com) |
+| Live website | [FlagPilot Dashboard](https://feature-flag-ashy.vercel.app/) |
+| Integration demo | [Try the integration demo](https://feature-flag-1tsy.vercel.app/) |
 | npm SDK | [@flagpilot-platform/client](https://www.npmjs.com/package/@flagpilot-platform/client) |
 | Repository | [GitHub](https://github.com/yatharth202/Feature-Flag) |
 
-> The dashboard and API URLs above are the project deployment endpoints. Availability depends on the respective hosting services.
+> The links above are the deployed website and integration demo. Availability depends on the hosting service.
 
 ## Why FlagPilot?
 
@@ -453,7 +453,7 @@ FlagPilot is an actively developed project. Before using it for critical product
 Agentic AI Developer | Backend Engineer
 
 - GitHub: [@yatharth202](https://github.com/yatharth202)
-- LinkedIn: [Connect on LinkedIn](https://www.linkedin.com/)
+- LinkedIn: [Connect on LinkedIn](https://linkedin.com/in/yatharth-patel-07840a209)
 - npm: [@flagpilot-platform/client](https://www.npmjs.com/package/@flagpilot-platform/client)
 
 ---
